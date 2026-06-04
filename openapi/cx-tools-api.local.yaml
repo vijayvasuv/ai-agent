@@ -1,0 +1,180 @@
+# OpenAPI for CX Agent Studio / local testing — single server URL (localhost).
+# Import this file in CXAS when Spring Boot runs on port 8080.
+openapi: 3.1.0
+info:
+  title: CX Agent Tools API (Local)
+  description: REST tools for voice CX agent — local Spring Boot only.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080/v1/cx-tools
+    description: Local Spring Boot
+tags:
+  - name: customers
+  - name: late-fee-waiver
+paths:
+  /customers:
+    get:
+      operationId: getCustomerByPhone
+      tags: [customers]
+      summary: Resolve customer by phone (E.164)
+      parameters:
+        - name: phone
+          in: query
+          required: true
+          schema:
+            type: string
+            example: "+15551234567"
+      responses:
+        "200":
+          description: Customer found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerResponse"
+        "404":
+          description: Not found
+  /customers/{customerId}/cards:
+    get:
+      operationId: getCustomerCards
+      tags: [customers]
+      summary: List cards for a customer
+      parameters:
+        - $ref: "#/components/parameters/customerId"
+      responses:
+        "200":
+          description: Card list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cards]
+                properties:
+                  cards:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CardSummary"
+  /customers/{customerId}/cards/{cardId}/late-fee-waiver/eligibility:
+    get:
+      operationId: checkLateFeeWaiverEligibility
+      tags: [late-fee-waiver]
+      summary: Check if late fee waiver is allowed
+      parameters:
+        - $ref: "#/components/parameters/customerId"
+        - $ref: "#/components/parameters/cardId"
+        - $ref: "#/components/parameters/correlationId"
+      responses:
+        "200":
+          description: Eligibility result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WaiverEligibilityResponse"
+  /customers/{customerId}/cards/{cardId}/late-fee-waiver:
+    post:
+      operationId: applyLateFeeWaiver
+      tags: [late-fee-waiver]
+      summary: Apply late fee waiver (idempotent)
+      parameters:
+        - $ref: "#/components/parameters/customerId"
+        - $ref: "#/components/parameters/cardId"
+        - $ref: "#/components/parameters/correlationId"
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplyWaiverRequest"
+      responses:
+        "200":
+          description: Waiver applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WaiverAppliedResponse"
+components:
+  parameters:
+    customerId:
+      name: customerId
+      in: path
+      required: true
+      schema:
+        type: string
+    cardId:
+      name: cardId
+      in: path
+      required: true
+      schema:
+        type: string
+    correlationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      schema:
+        type: string
+  schemas:
+    CustomerResponse:
+      type: object
+      required: [customerId, displayName]
+      properties:
+        customerId:
+          type: string
+        displayName:
+          type: string
+        externalRef:
+          type: string
+    CardSummary:
+      type: object
+      required: [cardId, lastFour, status]
+      properties:
+        cardId:
+          type: string
+        lastFour:
+          type: string
+        status:
+          type: string
+        productName:
+          type: string
+    WaiverEligibilityResponse:
+      type: object
+      required: [eligible, reasonCode, message]
+      properties:
+        eligible:
+          type: boolean
+        reasonCode:
+          type: string
+        message:
+          type: string
+        lateFeeAmountCents:
+          type: integer
+        cardLastFour:
+          type: string
+    ApplyWaiverRequest:
+      type: object
+      required: [confirmLastFour, agentSessionId]
+      properties:
+        confirmLastFour:
+          type: string
+        agentSessionId:
+          type: string
+        reason:
+          type: string
+    WaiverAppliedResponse:
+      type: object
+      required: [applied, message, waiverId]
+      properties:
+        applied:
+          type: boolean
+        waiverId:
+          type: string
+        message:
+          type: string
+        creditedAmountCents:
+          type: integer
+        cardLastFour:
+          type: string

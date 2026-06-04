@@ -1,0 +1,46 @@
+openapi: 3.1.0
+info:
+  title: check_late_fee_waiver
+  version: 1.0.0
+servers:
+  - url: https://8.233.217.138.nip.io/v1/cx-tools
+paths:
+  /customers/{customerId}/cards/{cardId}/late-fee-waiver/eligibility:
+    get:
+      operationId: check_late_fee_waiver
+      summary: Check late fee waiver eligibility
+      description: Check policy before offering a late fee waiver.
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: cardId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: X-Correlation-Id
+          in: header
+          required: false
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Eligibility result
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  eligible:
+                    type: boolean
+                  reasonCode:
+                    type: string
+                  message:
+                    type: string
+                  lateFeeAmountCents:
+                    type: integer
+                  cardLastFour:
+                    type: string

@@ -1,0 +1,235 @@
+openapi: 3.1.0
+info:
+  title: CX Agent Tools API
+  description: |
+    REST tools for voice/chat AI agents (CX Agent Studio, Sierra).
+  version: 1.0.0
+servers:
+  - url: https://8.233.217.138.nip.io/v1/cx-tools
+    description: Apigee eval (gateway)
+  - url: https://voice-cx-backend-533107633692.us-central1.run.app/v1/cx-tools
+    description: Cloud Run (backend)
+  - url: http://localhost:8080/v1/cx-tools
+    description: Local Spring Boot
+tags:
+  - name: customers
+  - name: late-fee-waiver
+paths:
+  /customers:
+    get:
+      operationId: getCustomerByPhone
+      tags: [customers]
+      summary: Resolve customer by phone (E.164)
+      parameters:
+        - name: phone
+          in: query
+          required: true
+          schema:
+            type: string
+            example: "+15551234567"
+      responses:
+        "200":
+          description: Customer found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /customers/{customerId}/cards:
+    get:
+      operationId: getCustomerCards
+      tags: [customers]
+      summary: List cards for a customer
+      parameters:
+        - $ref: "#/components/parameters/customerId"
+      responses:
+        "200":
+          description: Card list
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [cards]
+                properties:
+                  cards:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/CardSummary"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /customers/{customerId}/cards/{cardId}/late-fee-waiver/eligibility:
+    get:
+      operationId: checkLateFeeWaiverEligibility
+      tags: [late-fee-waiver]
+      summary: Check if late fee waiver is allowed
+      parameters:
+        - $ref: "#/components/parameters/customerId"
+        - $ref: "#/components/parameters/cardId"
+        - $ref: "#/components/parameters/correlationId"
+      responses:
+        "200":
+          description: Eligibility result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WaiverEligibilityResponse"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /customers/{customerId}/cards/{cardId}/late-fee-waiver:
+    post:
+      operationId: applyLateFeeWaiver
+      tags: [late-fee-waiver]
+      summary: Apply late fee waiver (idempotent)
+      parameters:
+        - $ref: "#/components/parameters/customerId"
+        - $ref: "#/components/parameters/cardId"
+        - $ref: "#/components/parameters/correlationId"
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ApplyWaiverRequest"
+      responses:
+        "200":
+          description: Waiver applied or previously applied (idempotent)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WaiverAppliedResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: Confirmation mismatch or not eligible
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+components:
+  parameters:
+    customerId:
+      name: customerId
+      in: path
+      required: true
+      schema:
+        type: string
+    cardId:
+      name: cardId
+      in: path
+      required: true
+      schema:
+        type: string
+    correlationId:
+      name: X-Correlation-Id
+      in: header
+      required: false
+      schema:
+        type: string
+  schemas:
+    CustomerResponse:
+      type: object
+      required: [customerId, displayName]
+      properties:
+        customerId:
+          type: string
+        displayName:
+          type: string
+        externalRef:
+          type: string
+    CardSummary:
+      type: object
+      required: [cardId, lastFour, status]
+      properties:
+        cardId:
+          type: string
+        lastFour:
+          type: string
+        status:
+          type: string
+          enum: [ACTIVE, BLOCKED, CLOSED]
+        productName:
+          type: string
+    WaiverEligibilityResponse:
+      type: object
+      required: [eligible, reasonCode, message]
+      properties:
+        eligible:
+          type: boolean
+        reasonCode:
+          type: string
+          enum:
+            - ELIGIBLE
+            - WAIVER_ALREADY_USED
+            - CARD_NOT_ACTIVE
+            - NO_LATE_FEE
+            - CARD_NOT_FOUND
+        message:
+          type: string
+        lateFeeAmountCents:
+          type: integer
+          format: int64
+        cardLastFour:
+          type: string
+    ApplyWaiverRequest:
+      type: object
+      required: [confirmLastFour, agentSessionId]
+      properties:
+        confirmLastFour:
+          type: string
+          minLength: 4
+          maxLength: 4
+        agentSessionId:
+          type: string
+        reason:
+          type: string
+          default: CUSTOMER_REQUEST
+    WaiverAppliedResponse:
+      type: object
+      required: [applied, message, waiverId]
+      properties:
+        applied:
+          type: boolean
+        waiverId:
+          type: string
+        message:
+          type: string
+        creditedAmountCents:
+          type: integer
+          format: int64
+        cardLastFour:
+          type: string
+    ProblemDetail:
+      type: object
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+  responses:
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    BadRequest:
+      description: Invalid request
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"

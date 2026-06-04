@@ -1,0 +1,43 @@
+openapi: 3.1.0
+info:
+  title: get_customer_cards
+  version: 1.0.0
+servers:
+  - url: https://8.233.217.138.nip.io/v1/cx-tools
+paths:
+  /customers/{customerId}/cards:
+    get:
+      operationId: get_customer_cards
+      summary: List cards for a customer
+      description: |
+        List cards AFTER getCustomerByPhone. Requires internal customerId (e.g. cust-001).
+        NEVER pass a phone number (+1555...) as customerId.
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          description: Internal ID from getCustomerByPhone response (e.g. cust-001). Not a phone number.
+          schema:
+            type: string
+            example: cust-001
+      responses:
+        "200":
+          description: Card list
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cards:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        cardId:
+                          type: string
+                        lastFour:
+                          type: string
+                        status:
+                          type: string
+                        productName:
+                          type: string

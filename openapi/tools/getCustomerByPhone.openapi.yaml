@@ -1,0 +1,35 @@
+openapi: 3.1.0
+info:
+  title: get_customer_by_phone
+  version: 1.0.0
+servers:
+  - url: https://8.233.217.138.nip.io/v1/cx-tools
+paths:
+  /customers:
+    get:
+      operationId: get_customer_by_phone
+      summary: Resolve customer by phone (E.164)
+      description: |
+        ALWAYS call this FIRST when you have a phone number. Returns customerId (e.g. cust-001)
+        required for all other tools. Do not call getCustomerCards until this succeeds.
+      parameters:
+        - name: phone
+          in: query
+          required: true
+          schema:
+            type: string
+            example: "+15551234567"
+      responses:
+        "200":
+          description: Customer found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  customerId:
+                    type: string
+                  displayName:
+                    type: string
+                  externalRef:
+                    type: string

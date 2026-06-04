@@ -1,0 +1,65 @@
+openapi: 3.1.0
+info:
+  title: apply_late_fee_waiver
+  version: 1.0.0
+servers:
+  - url: https://8.233.217.138.nip.io/v1/cx-tools
+paths:
+  /customers/{customerId}/cards/{cardId}/late-fee-waiver:
+    post:
+      operationId: apply_late_fee_waiver
+      summary: Apply late fee waiver
+      description: Apply waiver after customer confirms last-4 and amount. Send a new UUID in Idempotency-Key header.
+      parameters:
+        - name: customerId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: cardId
+          in: path
+          required: true
+          schema:
+            type: string
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: X-Correlation-Id
+          in: header
+          required: false
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [confirmLastFour, agentSessionId]
+              properties:
+                confirmLastFour:
+                  type: string
+                agentSessionId:
+                  type: string
+                reason:
+                  type: string
+      responses:
+        "200":
+          description: Waiver applied
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  applied:
+                    type: boolean
+                  waiverId:
+                    type: string
+                  message:
+                    type: string
+                  creditedAmountCents:
+                    type: integer
+                  cardLastFour:
+                    type: string
